@@ -266,7 +266,7 @@ func LoginHandler(c *fiber.Ctx, db *gorm.DB) error {
 	})
 }
 
-// GoogleAuthHandler menangani login dengan Firebase Google Auth
+// GoogleAuthHandler dipertahankan sebagai alias kompatibilitas untuk klien lama.
 // @Summary      Google authentication
 // @Description  Login or register using Google ID token
 // @Tags         Auth
@@ -279,6 +279,22 @@ func LoginHandler(c *fiber.Ctx, db *gorm.DB) error {
 // @Failure      500      {object}  map[string]interface{}
 // @Router       /auth/google [post]
 func GoogleAuthHandler(c *fiber.Ctx, db *gorm.DB) error {
+	return googleAuthHandler(c, db, true)
+}
+
+// GoogleLoginHandler signs in an existing local user using a Google ID token.
+func GoogleLoginHandler(c *fiber.Ctx, db *gorm.DB) error {
+	return googleAuthHandler(c, db, false)
+}
+
+// GoogleRegisterHandler creates a local user using a Google ID token.
+func GoogleRegisterHandler(c *fiber.Ctx, db *gorm.DB) error {
+	return googleAuthHandler(c, db, true)
+}
+
+// googleAuthHandler only accepts the ID token. Email, name, Google ID, and
+// profile image are always taken from Google's verified payload.
+func googleAuthHandler(c *fiber.Ctx, db *gorm.DB, allowCreate bool) error {
 	var req GoogleAuthRequest
 
 	if err := c.BodyParser(&req); err != nil {
@@ -289,12 +305,22 @@ func GoogleAuthHandler(c *fiber.Ctx, db *gorm.DB) error {
 		})
 	}
 
-	// Validasi ID token dengan Firebase
+	if strings.TrimSpace(req.IDToken) == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"message": "Field id_token wajib diisi",
+		})
+	}
+
+	// Validate against the server-side OAuth Web Client ID. Never accept the
+	// audience or identity fields from the mobile request.
 	ctx := context.Background()
-	audience := os.Getenv("FIREBASE_AUDIENCE")
+	audience := os.Getenv("GOOGLE_WEB_CLIENT_ID")
 	if audience == "" {
-		// Default audience untuk Firebase
-		audience = "soundcave-app" // Ganti dengan client ID Firebase Anda
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"success": false,
+			"message": "GOOGLE_WEB_CLIENT_ID belum dikonfigurasi",
+		})
 	}
 
 	payload, err := idtoken.Validate(ctx, req.IDToken, audience)
@@ -306,7 +332,15 @@ func GoogleAuthHandler(c *fiber.Ctx, db *gorm.DB) error {
 		})
 	}
 
-	// Extract user info dari token
+	// Extract identity only after signature, expiry, issuer, and audience have
+	// been verified by Google's validator.
+	if payload.Subject == "" {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"success": false,
+			"message": "Token Google tidak memiliki subject",
+		})
+	}
+
 	email, ok := payload.Claims["email"].(string)
 	if !ok || email == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -314,15 +348,34 @@ func GoogleAuthHandler(c *fiber.Ctx, db *gorm.DB) error {
 			"message": "Email tidak ditemukan di token",
 		})
 	}
+	emailVerified, ok := payload.Claims["email_verified"].(bool)
+	if !ok || !emailVerified {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"success": false,
+			"message": "Email Google belum terverifikasi",
+		})
+	}
 
 	name, _ := payload.Claims["name"].(string)
 	picture, _ := payload.Claims["picture"].(string)
 
-	// Cek apakah user sudah ada
+	googleID := payload.Subject
+	// Prefer the immutable Google subject. The verified email fallback links
+	// legacy local accounts once, then persists the subject for future logins.
 	var user models.User
-	err = db.Where("email = ?", email).First(&user).Error
+	err = db.Where("google_id = ?", googleID).First(&user).Error
+	if err == gorm.ErrRecordNotFound {
+		err = db.Where("email = ?", email).First(&user).Error
+	}
 
 	if err == gorm.ErrRecordNotFound {
+		if !allowCreate {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"success": false,
+				"message": "Akun Google belum terdaftar",
+			})
+		}
+
 		// User belum ada, buat user baru
 		var profileImage *string
 		if picture != "" {
@@ -331,6 +384,7 @@ func GoogleAuthHandler(c *fiber.Ctx, db *gorm.DB) error {
 		user = models.User{
 			FullName:     name,
 			Email:        email,
+			GoogleID:     &googleID,
 			Password:     nil, // Tidak ada password untuk Google Auth
 			ProfileImage: profileImage,
 			Role:         models.RoleUser,
@@ -350,13 +404,28 @@ func GoogleAuthHandler(c *fiber.Ctx, db *gorm.DB) error {
 			"error":   err.Error(),
 		})
 	} else {
-		// User sudah ada, update profile image jika ada
+		if user.GoogleID != nil && *user.GoogleID != googleID {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"success": false,
+				"message": "Token Google tidak cocok dengan akun",
+			})
+		}
+
+		// Link a verified legacy email account to the immutable Google subject.
+		user.GoogleID = &googleID
+		// Update only token-derived profile data that is safe to refresh.
 		if picture != "" {
 			user.ProfileImage = &picture
-			if name != "" {
-				user.FullName = name
-			}
-			db.Save(&user)
+		}
+		if name != "" && user.FullName == "" {
+			user.FullName = name
+		}
+		if err := db.Save(&user).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"success": false,
+				"message": "Gagal memperbarui user",
+				"error":   err.Error(),
+			})
 		}
 	}
 

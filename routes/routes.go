@@ -47,6 +47,12 @@ func SetupRoutes(app *fiber.App, db *gorm.DB, firebaseApp *firebase.App) {
 	auth.Post("/google", func(c *fiber.Ctx) error {
 		return handlers.GoogleAuthHandler(c, db)
 	})
+	auth.Post("/google-login", func(c *fiber.Ctx) error {
+		return handlers.GoogleLoginHandler(c, db)
+	})
+	auth.Post("/google-register", func(c *fiber.Ctx) error {
+		return handlers.GoogleRegisterHandler(c, db)
+	})
 
 	// Protected routes (require authentication)
 	protected := api.Group("", middleware.AuthMiddleware)

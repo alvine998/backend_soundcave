@@ -53,7 +53,20 @@ DB_PASSWORD=your_password
 DB_NAME=soundcave
 FIREBASE_SERVICE_ACCOUNT_KEY=./firebase-service-account.json
 FIREBASE_STORAGE_BUCKET=your-project-id.appspot.com
+GOOGLE_WEB_CLIENT_ID=your-server-side-web-client-id.apps.googleusercontent.com
+JWT_SECRET=replace-with-a-long-random-secret
 ```
+
+### Google authentication
+
+The mobile app sends only the Google `id_token` to either endpoint:
+
+- `POST /api/auth/google-login` for an existing local account
+- `POST /api/auth/google-register` to create or sign in a local account
+
+The backend verifies the token with Google's public keys and the server-side
+`GOOGLE_WEB_CLIENT_ID`. Email, Google subject, name, and profile image are read
+from the verified token payload; client-supplied identity fields are ignored.
 
 ### 5. Run Application
 
@@ -116,4 +129,3 @@ backend_soundcave/
 ├── go.sum                 # Go dependencies checksum
 └── main.go               # Application entry point
 ```
-
