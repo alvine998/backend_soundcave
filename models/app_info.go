@@ -25,10 +25,44 @@ func (j *JSONB) Scan(value interface{}) error {
 		*j = nil
 		return nil
 	}
-	bytes, ok := value.([]byte)
-	if !ok {
+
+	var bytes []byte
+	switch v := value.(type) {
+	case []byte:
+		bytes = v
+	case string:
+		bytes = []byte(v)
+	default:
 		return nil
 	}
+
+	if len(bytes) == 0 || string(bytes) == "null" {
+		*j = nil
+		return nil
+	}
+
+	var obj map[string]interface{}
+	if err := json.Unmarshal(bytes, &obj); err == nil {
+		*j = JSONB(obj)
+		return nil
+	}
+
+	// Fallback: handle JSON array values stored in JSON columns
+	var arr []interface{}
+	if err := json.Unmarshal(bytes, &arr); err == nil {
+		converted := make(JSONB, len(arr))
+		for _, item := range arr {
+			if key, ok := item.(string); ok && key != "" {
+				converted[key] = true
+			}
+		}
+		if len(converted) == 0 && len(arr) > 0 {
+			converted["items"] = arr
+		}
+		*j = converted
+		return nil
+	}
+
 	return json.Unmarshal(bytes, j)
 }
 
