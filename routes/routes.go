@@ -84,9 +84,11 @@ func SetupRoutes(app *fiber.App, db *gorm.DB, firebaseApp *firebase.App) {
 		return handlers.DeleteImageHandler(c, db)
 	})
 
-	// User CRUD routes (Protected)
+	// User management and self-service profile routes
 	users := api.Group("/users", middleware.AuthMiddleware)
-	users.Post("/", func(c *fiber.Ctx) error {
+	adminUsers := middleware.UserManagementAccess(db, false)
+	adminOrSelf := middleware.UserManagementAccess(db, true)
+	users.Post("/", adminUsers, func(c *fiber.Ctx) error {
 		return handlers.CreateUserHandler(c, db)
 	})
 	users.Post("/follow", func(c *fiber.Ctx) error {
@@ -95,16 +97,16 @@ func SetupRoutes(app *fiber.App, db *gorm.DB, firebaseApp *firebase.App) {
 	users.Post("/unfollow", func(c *fiber.Ctx) error {
 		return handlers.UnfollowUserHandler(c, db)
 	})
-	users.Get("/", func(c *fiber.Ctx) error {
+	users.Get("/", adminUsers, func(c *fiber.Ctx) error {
 		return handlers.GetUsersHandler(c, db)
 	})
-	users.Get("/:id", func(c *fiber.Ctx) error {
+	users.Get("/:id", adminOrSelf, func(c *fiber.Ctx) error {
 		return handlers.GetUserHandler(c, db)
 	})
-	users.Put("/:id", func(c *fiber.Ctx) error {
+	users.Put("/:id", adminOrSelf, func(c *fiber.Ctx) error {
 		return handlers.UpdateUserHandler(c, db)
 	})
-	users.Delete("/:id", func(c *fiber.Ctx) error {
+	users.Delete("/:id", adminUsers, func(c *fiber.Ctx) error {
 		return handlers.DeleteUserHandler(c, db)
 	})
 

@@ -42,6 +42,9 @@ func main() {
 	if err := godotenv.Load(); err != nil {
 		log.Println("File .env tidak ditemukan, menggunakan environment variables dari sistem")
 	}
+	if os.Getenv("JWT_SECRET") == "" {
+		log.Fatal("JWT_SECRET is required")
+	}
 
 	// Log environment check (tanpa expose sensitive data)
 	log.Println("Checking environment variables...")

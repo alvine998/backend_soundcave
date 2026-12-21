@@ -20,7 +20,7 @@ type RegisterRequest struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,min=6"`
 	Phone    string `json:"phone"`
-	Role     string `json:"role"` // Optional: user (default), admin, premium, independent, label
+	Role     string `json:"role"` // Optional: user (default), premium, independent, label
 }
 
 // LoginRequest struct untuk request login
@@ -36,7 +36,7 @@ type GoogleAuthRequest struct {
 
 // RegisterHandler menangani registrasi user baru
 // @Summary      Register new user
-// @Description  Register a new user account. Role defaults to "user" if not specified. Allowed roles: user, admin, premium, independent, label
+// @Description  Register a new user account. Role defaults to "user" if not specified. Allowed roles: user, premium, independent, label
 // @Tags         Auth
 // @Accept       json
 // @Produce      json
@@ -115,12 +115,12 @@ func RegisterHandler(c *fiber.Ctx, db *gorm.DB) error {
 	userRole := models.RoleUser
 	if req.Role != "" {
 		switch models.Role(req.Role) {
-		case models.RoleUser, models.RoleAdmin, models.RolePremium, models.RoleIndependent, models.RoleLabel:
+		case models.RoleUser, models.RolePremium, models.RoleIndependent, models.RoleLabel:
 			userRole = models.Role(req.Role)
 		default:
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 				"success": false,
-				"message": "Role tidak valid. Pilihan: user, admin, premium, independent, label",
+				"message": "Role tidak valid. Pilihan: user, premium, independent, label",
 			})
 		}
 	}

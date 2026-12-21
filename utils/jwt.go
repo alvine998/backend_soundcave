@@ -1,21 +1,19 @@
 package utils
 
 import (
+	"errors"
 	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
-var jwtSecret = []byte(getJWTSecret())
-
-// getJWTSecret mendapatkan JWT secret dari environment variable
-func getJWTSecret() string {
+func getJWTSecret() ([]byte, error) {
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
-		return "your-secret-key-change-in-production" // Default untuk development
+		return nil, errors.New("JWT_SECRET is required")
 	}
-	return secret
+	return []byte(secret), nil
 }
 
 // Claims struct untuk JWT token
@@ -28,6 +26,10 @@ type Claims struct {
 
 // GenerateToken menghasilkan JWT token
 func GenerateToken(userID uint, email, role string) (string, error) {
+	jwtSecret, err := getJWTSecret()
+	if err != nil {
+		return "", err
+	}
 	expirationTime := time.Now().Add(30 * 24 * time.Hour) // Token berlaku 30 hari
 
 	claims := &Claims{
@@ -42,21 +44,20 @@ func GenerateToken(userID uint, email, role string) (string, error) {
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString(jwtSecret)
-	if err != nil {
-		return "", err
-	}
-
-	return tokenString, nil
+	return token.SignedString(jwtSecret)
 }
 
 // ValidateToken memvalidasi JWT token
 func ValidateToken(tokenString string) (*Claims, error) {
+	jwtSecret, err := getJWTSecret()
+	if err != nil {
+		return nil, err
+	}
 	claims := &Claims{}
 
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
 		return jwtSecret, nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 
 	if err != nil {
 		return nil, err

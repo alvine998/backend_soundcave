@@ -1,11 +1,14 @@
 package middleware
 
 import (
+	"backend_soundcave/models"
 	"backend_soundcave/utils"
+	"errors"
 	"log"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
 )
 
 // AuthMiddleware middleware untuk memverifikasi JWT token
@@ -65,13 +68,54 @@ func AuthMiddleware(c *fiber.Ctx) error {
 
 // AdminMiddleware middleware untuk memverifikasi admin role
 func AdminMiddleware(c *fiber.Ctx) error {
-	role := c.Locals("role")
-	if role != "admin" {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-			"success": false,
-			"message": "Akses ditolak. Hanya admin yang dapat mengakses",
-		})
+	if c.Locals("role") != string(models.RoleAdmin) {
+		return adminAccessDenied(c)
 	}
 
 	return c.Next()
+}
+
+// UserManagementAccess checks the current account role for user administration.
+// Profile routes can also allow access to the caller's own user record.
+func UserManagementAccess(db *gorm.DB, allowSelf bool) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		actorID, _ := c.Locals("user_id").(uint)
+		if c.Params("id") != "" {
+			targetID, err := c.ParamsInt("id")
+			if err != nil || targetID <= 0 {
+				return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+					"success": false,
+					"message": "User ID tidak valid",
+				})
+			}
+			if allowSelf && uint(targetID) == actorID {
+				return c.Next()
+			}
+		}
+
+		if c.Locals("role") != string(models.RoleAdmin) {
+			return adminAccessDenied(c)
+		}
+
+		var admin models.User
+		err := db.Select("id").Where("id = ? AND role = ?", actorID, models.RoleAdmin).Take(&admin).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return adminAccessDenied(c)
+		}
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"success": false,
+				"message": "Gagal memverifikasi akses admin",
+			})
+		}
+
+		return c.Next()
+	}
+}
+
+func adminAccessDenied(c *fiber.Ctx) error {
+	return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+		"success": false,
+		"message": "Akses ditolak. Hanya admin yang dapat mengakses",
+	})
 }

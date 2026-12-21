@@ -1834,7 +1834,7 @@ const docTemplate = `{
         },
         "/auth/register": {
             "post": {
-                "description": "Register a new user account. Role defaults to \"user\" if not specified. Allowed roles: user, admin, premium, independent, label",
+                "description": "Register a new user account. Role defaults to \"user\" if not specified. Allowed roles: user, premium, independent, label",
                 "consumes": [
                     "application/json"
                 ],
@@ -7012,7 +7012,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get paginated list of users with filtering and search",
+                "description": "Get paginated list of users with filtering and search (admin only)",
                 "consumes": [
                     "application/json"
                 ],
@@ -7059,8 +7059,22 @@ const docTemplate = `{
                             "additionalProperties": true
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7120,6 +7134,13 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7292,7 +7313,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get user details by ID",
+                "description": "Get user details by ID as an admin or the account owner",
                 "consumes": [
                     "application/json"
                 ],
@@ -7320,8 +7341,22 @@ const docTemplate = `{
                             "additionalProperties": true
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7349,7 +7384,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Update user information",
+                "description": "Update user information as an admin or the account owner. Only admins can change roles.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7400,8 +7435,22 @@ const docTemplate = `{
                             "additionalProperties": true
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7422,7 +7471,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Soft delete a user by ID",
+                "description": "Soft delete a user by ID (admin only)",
                 "consumes": [
                     "application/json"
                 ],
@@ -7450,8 +7499,22 @@ const docTemplate = `{
                             "additionalProperties": true
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -8097,7 +8160,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "role": {
-                    "description": "Optional: user (default), admin, premium, independent, label",
+                    "description": "Optional: user (default), premium, independent, label",
                     "type": "string"
                 }
             }

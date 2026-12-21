@@ -430,7 +430,7 @@ definitions:
       phone:
         type: string
       role:
-        description: 'Optional: user (default), admin, premium, independent, label'
+        description: 'Optional: user (default), premium, independent, label'
         type: string
     required:
     - email
@@ -2010,7 +2010,7 @@ paths:
       consumes:
       - application/json
       description: 'Register a new user account. Role defaults to "user" if not specified.
-        Allowed roles: user, admin, premium, independent, label'
+        Allowed roles: user, premium, independent, label'
       parameters:
       - description: Register Request
         in: body
@@ -5454,7 +5454,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: Get paginated list of users with filtering and search
+      description: Get paginated list of users with filtering and search (admin only)
       parameters:
       - default: 1
         description: Page number
@@ -5482,8 +5482,18 @@ paths:
           schema:
             additionalProperties: true
             type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
         "401":
           description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Forbidden
           schema:
             additionalProperties: true
             type: object
@@ -5526,6 +5536,11 @@ paths:
           schema:
             additionalProperties: true
             type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties: true
+            type: object
         "409":
           description: Conflict
           schema:
@@ -5545,7 +5560,7 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Soft delete a user by ID
+      description: Soft delete a user by ID (admin only)
       parameters:
       - description: User ID
         in: path
@@ -5560,8 +5575,18 @@ paths:
           schema:
             additionalProperties: true
             type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
         "401":
           description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Forbidden
           schema:
             additionalProperties: true
             type: object
@@ -5583,7 +5608,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: Get user details by ID
+      description: Get user details by ID as an admin or the account owner
       parameters:
       - description: User ID
         in: path
@@ -5598,8 +5623,18 @@ paths:
           schema:
             additionalProperties: true
             type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
         "401":
           description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "403":
+          description: Forbidden
           schema:
             additionalProperties: true
             type: object
@@ -5621,7 +5656,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Update user information
+      description: Update user information as an admin or the account owner. Only
+        admins can change roles.
       parameters:
       - description: User ID
         in: path
@@ -5652,8 +5688,18 @@ paths:
           schema:
             additionalProperties: true
             type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties: true
+            type: object
         "404":
           description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Conflict
           schema:
             additionalProperties: true
             type: object
